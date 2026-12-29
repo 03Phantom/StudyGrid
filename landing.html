@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>StudyGrid — Five subjects. One grid.</title>
+  <meta name="description" content="Track attendance, assignments, modules and PDFs with your classmates." />
+  <meta name="theme-color" content="#090D16" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230F172A'/%3E%3Crect x='13' y='13' width='17' height='17' rx='5' fill='%23F8FAFC'/%3E%3Crect x='34' y='13' width='17' height='17' rx='5' fill='%2360A5FA'/%3E%3Crect x='13' y='34' width='17' height='17' rx='5' fill='%231E40AF'/%3E%3Crect x='34' y='34' width='17' height='17' rx='8.5' fill='%23F8FAFC'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" />
+
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem('studygrid_theme_v3') || 'system';
+        var dark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        var m = document.getElementById('meta-theme-color');
+        if (m) m.setAttribute('content', dark ? '#090D16' : '#F4F6FA');
+      } catch (e) {}
+    })();
+  </script>
+
+  <style>
+    :root, html[data-theme="dark"] {
+      --bg: #090D16;
+      --surface: #111827;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --line: rgba(148, 163, 184, 0.2);
+      --accent: #60A5FA;
+      --accent-text: #090D16;
+      --accent-ledge: #2563EB;
+      --glow-1: rgba(37, 99, 235, 0.34);
+      --glow-2: rgba(96, 165, 250, 0.16);
+      --scrim: linear-gradient(90deg, rgba(9, 13, 22, 0.78) 0%, rgba(9, 13, 22, 0.32) 55%, rgba(9, 13, 22, 0) 100%);
+      --band-bg: #0F172A;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    html[data-theme="light"] {
+      --bg: #F4F6FA;
+      --surface: #FFFFFF;
+      --text: #0F172A;
+      --muted: #475569;
+      --line: #CBD5E1;
+      --accent: #1E40AF;
+      --accent-text: #FFFFFF;
+      --accent-ledge: #172554;
+      --glow-1: rgba(30, 64, 175, 0.14);
+      --glow-2: rgba(55, 48, 163, 0.08);
+      --scrim: linear-gradient(90deg, rgba(244, 246, 250, 0.88) 0%, rgba(244, 246, 250, 0.42) 52%, rgba(244, 246, 250, 0) 100%);
+      --band-bg: #FFFFFF;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased; overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; border: none; background: none; cursor: pointer; padding: 0; }
+
+    .hero {
+      position: relative; min-height: 100svh; display: flex; flex-direction: column;
+      justify-content: space-between; overflow: hidden; isolation: isolate;
+      background:
+        radial-gradient(62vw 62vw at 78% 48%, var(--glow-1), transparent 62%),
+        radial-gradient(52vw 52vw at 16% 12%, var(--glow-2), transparent 60%),
+        var(--bg);
+    }
+
+    .scene-wrap { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+    .scene-wrap canvas { display: block; width: 100%; height: 100%; }
+
+    .fallback-grid {
+      position: absolute; right: clamp(16px, 6vw, 90px); top: 50%;
+      transform: translateY(-50%) rotateX(18deg) rotateY(-22deg);
+      display: grid; grid-template-columns: repeat(3, 86px); gap: 14px;
+    }
+    .fallback-tile {
+      height: 86px; border-radius: 22px; display: grid; place-items: center;
+      font-weight: 800; letter-spacing: 0.04em; font-size: 0.95rem;
+      background: var(--surface); color: var(--text); border: 1px solid var(--line);
+      box-shadow: 0 20px 38px rgba(15, 23, 42, 0.22);
+    }
+    @media (max-width: 760px) {
+      .fallback-grid { top: 24%; right: 50%; transform: translate(50%, -30%) rotateX(16deg) rotateY(-12deg) scale(0.84); opacity: 0.42; }
+    }
+
+    .scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--scrim); }
+
+    .header {
+      position: relative; z-index: 3; width: 100%; max-width: 1320px; margin: 0 auto;
+      padding: calc(16px + var(--safe-top)) calc(20px + var(--safe-right)) 14px calc(20px + var(--safe-left));
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-size: 1.12rem; font-weight: 800; letter-spacing: -0.03em; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: var(--accent); color: var(--accent-text); display: grid; place-items: center;
+      box-shadow: 0 3px 0 var(--accent-ledge), 0 10px 24px -8px rgba(15, 23, 42, 0.4);
+    }
+    .icon-btn {
+      width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center;
+      background: var(--surface); border: 1px solid var(--line); color: var(--text);
+      box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.25);
+    }
+    .pill-signin {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; padding: 0 22px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--surface); color: var(--text);
+      font-size: 0.95rem; font-weight: 700; box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.25);
+    }
+
+    .hero-body {
+      position: relative; z-index: 3; width: 100%; max-width: 1320px; margin: auto auto 0;
+      padding: clamp(24px, 5vh, 52px) calc(20px + var(--safe-right)) calc(44px + var(--safe-bottom)) calc(20px + var(--safe-left));
+    }
+    .hero-copy { max-width: 680px; text-align: left; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px;
+      margin-bottom: 18px; border-radius: 999px; background: var(--surface);
+      border: 1px solid var(--line); font-size: 0.8rem; font-weight: 800;
+      letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent);
+    }
+    html[data-theme="light"] .eyebrow { color: #1E40AF; }
+    .eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+    .hero-title {
+      margin: 0; font-size: clamp(3.4rem, 11.2vw, 8.6rem); font-weight: 800;
+      line-height: 0.92; letter-spacing: -0.05em; color: var(--text);
+    }
+    .hero-line { display: block; overflow: hidden; padding-bottom: 0.14em; margin-bottom: -0.14em; }
+    .hero-line:nth-child(3) { color: var(--accent); }
+    .hero-sub { margin: clamp(20px, 3vh, 30px) 0 0; max-width: 31rem; font-size: clamp(1.06rem, 2.2vw, 1.32rem); font-weight: 500; line-height: 1.44; color: var(--muted); }
+    .hero-actions { margin-top: clamp(26px, 4vh, 38px); display: flex; flex-wrap: wrap; gap: 12px; }
+
+    .cta {
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      min-height: 56px; padding: 0 30px; border-radius: 18px;
+      background: var(--accent); color: var(--accent-text); font-size: 1.04rem; font-weight: 800;
+      box-shadow: 0 5px 0 var(--accent-ledge), 0 18px 34px -12px rgba(15, 23, 42, 0.48);
+    }
+    .cta-ghost {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 56px; padding: 0 24px; border-radius: 18px;
+      border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 700;
+    }
+
+    .band {
+      background: var(--band-bg); border-top: 1px solid var(--line);
+      padding: clamp(48px, 8vh, 84px) calc(20px + var(--safe-right)) calc(56px + var(--safe-bottom)) calc(20px + var(--safe-left));
+    }
+    .band-inner { max-width: 1320px; margin: 0 auto; display: grid; gap: 28px; }
+    .band-title { margin: 0; font-size: clamp(1.9rem, 4.6vw, 3rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; max-width: 560px; }
+    .bento { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .bento-card {
+      padding: 22px; border-radius: 24px; background: var(--bg);
+      border: 1px solid var(--line); box-shadow: 0 16px 34px -22px rgba(15, 23, 42, 0.35);
+    }
+    .bento-kicker { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+    .bento-card h3 { margin: 0 0 6px; font-size: 1.2rem; letter-spacing: -0.02em; }
+    .bento-card p { margin: 0; font-size: 0.95rem; color: var(--muted); line-height: 1.48; }
+    .foot-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding-top: 10px; }
+
+    @media (max-width: 640px) {
+      .hero-title { font-size: clamp(3.1rem, 15vw, 4.9rem); }
+      .cta, .cta-ghost { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <section class="hero" id="hero">
+    <div class="scene-wrap" id="scene-wrap" aria-hidden="true">
+      <div class="fallback-grid" id="fallback-grid">
+        <div class="fallback-tile">PSC</div>
+        <div class="fallback-tile">BEE</div>
+        <div class="fallback-tile">PHY</div>
+        <div class="fallback-tile">MATH</div>
+        <div class="fallback-tile">DTI</div>
+      </div>
+    </div>
+    <div class="scrim" aria-hidden="true"></div>
+
+    <header class="header" id="hero-header">
+      <a href="./index.html" class="brand">
+        <span class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><circle cx="17.5" cy="17.5" r="3.5"/></svg>
+        </span>
+        <span>StudyGrid</span>
+      </a>
+      <div class="header-actions">
+        <button type="button" class="icon-btn spring-btn" id="theme-toggle" aria-label="Toggle Light or Dark mode"></button>
+        <a href="./index.html" class="pill-signin spring-btn">Sign in</a>
+      </div>
+    </header>
+
+    <main class="hero-body">
+      <div class="hero-copy">
+        <span class="eyebrow" id="hero-eyebrow"><span class="eyebrow-dot"></span>Engineering Squad OS</span>
+        <h1 class="hero-title" aria-label="Five subjects. One grid.">
+          <span class="hero-line">Five</span>
+          <span class="hero-line">subjects.</span>
+          <span class="hero-line">One grid.</span>
+        </h1>
+        <p class="hero-sub" id="hero-sub">Track attendance, assignments, modules and PDFs with your classmates.</p>
+        <div class="hero-actions" id="hero-actions">
+          <a href="./index.html" class="cta spring-btn">
+            <span>Open StudyGrid</span>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </a>
+          <a href="#features" class="cta-ghost spring-btn">Explore features</a>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <section class="band" id="features">
+    <div class="band-inner">
+      <h2 class="band-title">Built for phones, iPads, and real semesters.</h2>
+      <div class="bento">
+        <div class="bento-card"><div class="bento-kicker">Attendance</div><h3>Safe-miss math</h3><p>Worked out automatically from weekly schedules, working Saturdays, holidays and cancelled classes.</p></div>
+        <div class="bento-card"><div class="bento-kicker">Progress</div><h3>3D module towers</h3><p>Every subject grows floor by floor as you finish Modules 1–5. Compare with your squad live.</p></div>
+        <div class="bento-card"><div class="bento-kicker">Assignments</div><h3>Zero missed deadlines</h3><p>Live countdowns grouped into Overdue, Due Soon, Upcoming and Completed with team tracking.</p></div>
+        <div class="bento-card"><div class="bento-kicker">PDF Hub</div><h3>Organized study vault</h3><p>Filter Notes, Question Banks, Lab Manuals and Past Papers by subject and preview offline-ready.</p></div>
+      </div>
+      <div class="foot-cta">
+        <span style="color:var(--muted);font-weight:700;">PSC · BEE · PHY · MATH · DTI</span>
+        <a href="./index.html" class="cta spring-btn">Open StudyGrid</a>
+      </div>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js" defer></script>
+
+  <script type="module">
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const heroEl = document.getElementById('hero');
+    const stageEl = document.getElementById('scene-wrap');
+    const fallbackEl = document.getElementById('fallback-grid');
+    const themeBtn = document.getElementById('theme-toggle');
+
+    const SUN_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+    const MOON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+
+    const SUBJECT_BLOCKS = {
+      dark: [
+        { code: 'PSC',  sub: 'Computing',  base: '#60A5FA', edge: '#DBEAFE', text: '#090D16', target: [-1.35,  0.72,  0.22], scatter: [-4.2,  3.1, -2.5] },
+        { code: 'BEE',  sub: 'Electrical', base: '#1E3A8A', edge: '#93C5FD', text: '#F8FAFC', target: [ 0.05,  0.90, -0.18], scatter: [ 0.4,  4.0,  2.8] },
+        { code: 'PHY',  sub: 'Physics',    base: '#E2E8F0', edge: '#FFFFFF', text: '#0F172A', target: [ 1.45,  0.58,  0.14], scatter: [ 4.6,  2.2, -1.8] },
+        { code: 'MATH', sub: 'Calculus',   base: '#312E81', edge: '#818CF8', text: '#F8FAFC', target: [-0.72, -0.78,  0.34], scatter: [-3.8, -3.5,  2.2] },
+        { code: 'DTI',  sub: 'Innovation', base: '#065F46', edge: '#34D399', text: '#ECFDF5', target: [ 0.86, -0.76,  0.02], scatter: [ 4.1, -3.2, -2.2] }
+      ],
+      light: [
+        { code: 'PSC',  sub: 'Computing',  base: '#1E40AF', edge: '#93C5FD', text: '#FFFFFF', target: [-1.35,  0.72,  0.22], scatter: [-4.2,  3.1, -2.5] },
+        { code: 'BEE',  sub: 'Electrical', base: '#0F172A', edge: '#60A5FA', text: '#F8FAFC', target: [ 0.05,  0.90, -0.18], scatter: [ 0.4,  4.0,  2.8] },
+        { code: 'PHY',  sub: 'Physics',    base: '#FFFFFF', edge: '#1E40AF', text: '#0F172A', target: [ 1.45,  0.58,  0.14], scatter: [ 4.6,  2.2, -1.8] },
+        { code: 'MATH', sub: 'Calculus',   base: '#3730A3', edge: '#C7D2FE', text: '#FFFFFF', target: [-0.72, -0.78,  0.34], scatter: [-3.8, -3.5,  2.2] },
+        { code: 'DTI',  sub: 'Innovation', base: '#047857', edge: '#6EE7B7', text: '#FFFFFF', target: [ 0.86, -0.76,  0.02], scatter: [ 4.1, -3.2, -2.2] }
+      ]
+    };
+
+    const getMode = () => document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    const syncIcon = () => { themeBtn.innerHTML = getMode() === 'dark' ? SUN_SVG : MOON_SVG; };
+    syncIcon();
+
+    let THREE_REF = null, blockMeshes = [], gridGroup = null, renderStatic = null;
+
+    function makeLabel(THREE, item) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 512, 512);
+      g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(0.55, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(24, 24, 464, 464, 72); ctx.fill();
+      ctx.fillStyle = item.text; ctx.font = '800 132px "Bricolage Grotesque", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(item.code, 256, 232);
+      ctx.globalAlpha = 0.74; ctx.font = '600 42px "Bricolage Grotesque", sans-serif';
+      ctx.fillText(item.sub.toUpperCase(), 256, 336);
+      ctx.globalAlpha = 1; ctx.fillStyle = item.edge;
+      ctx.beginPath(); ctx.roundRect(190, 388, 132, 16, 8); ctx.fill();
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      return tex;
+    }
+
+    function applyBlockTheme() {
+      if (!THREE_REF || !blockMeshes.length) return;
+      const palette = SUBJECT_BLOCKS[getMode()];
+      blockMeshes.forEach((holder, i) => {
+        const it = palette[i];
+        const body = holder.children[0], face = holder.children[1];
+        body.material.color.set(it.base);
+        body.material.emissive.set(it.base);
+        body.material.emissiveIntensity = getMode() === 'dark' ? 0.14 : 0.04;
+        if (face.material.map) face.material.map.dispose();
+        face.material.map = makeLabel(THREE_REF, it);
+        face.material.needsUpdate = true;
+      });
+      if (renderStatic) renderStatic();
+    }
+
+    themeBtn.addEventListener('click', () => {
+      const next = getMode() === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('studygrid_theme_v3', next); } catch (e) {}
+      const m = document.getElementById('meta-theme-color');
+      if (m) m.setAttribute('content', next === 'dark' ? '#090D16' : '#F4F6FA');
+      syncIcon();
+      applyBlockTheme();
+    });
+
+    async function initThree() {
+      try {
+        const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js');
+        THREE_REF = THREE;
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(40, stageEl.clientWidth / Math.max(1, stageEl.clientHeight), 0.1, 40);
+        camera.position.set(0, 0, 7.6);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(stageEl.clientWidth, stageEl.clientHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.12;
+        stageEl.innerHTML = ''; stageEl.appendChild(renderer.domElement);
+
+        const amb = new THREE.AmbientLight('#FFFFFF', 1.0);
+        const key = new THREE.DirectionalLight('#FFFFFF', 2.4); key.position.set(5, 6, 7);
+        const rim = new THREE.PointLight('#60A5FA', 18, 24); rim.position.set(-4, -2, 4);
+        const rim2 = new THREE.PointLight('#818CF8', 14, 22); rim2.position.set(4, 3, -3);
+        scene.add(amb, key, rim, rim2);
+
+        gridGroup = new THREE.Group(); scene.add(gridGroup);
+
+        const s = new THREE.Shape();
+        const w = 1.12, h = 1.12, r = 0.24, x = -w / 2, y = -h / 2;
+        s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+        s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+        s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+
+        const blockGeo = new THREE.ExtrudeGeometry(s, { depth: 0.36, bevelEnabled: true, bevelSegments: 5, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
+        blockGeo.center();
+        const labelGeo = new THREE.PlaneGeometry(1.06, 1.06);
+
+        blockMeshes = SUBJECT_BLOCKS[getMode()].map((item, idx) => {
+          const holder = new THREE.Group();
+          const body = new THREE.Mesh(blockGeo, new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(item.base), roughness: 0.16, metalness: 0.12,
+            clearcoat: 1.0, clearcoatRoughness: 0.1,
+            emissive: new THREE.Color(item.base), emissiveIntensity: getMode() === 'dark' ? 0.14 : 0.04
+          }));
+          const face = new THREE.Mesh(labelGeo, new THREE.MeshBasicMaterial({ map: makeLabel(THREE, item), transparent: true }));
+          face.position.z = 0.265;
+          holder.add(body, face);
+
+          if (reduced) { holder.position.set(...item.target); holder.scale.setScalar(1); }
+          else { holder.position.set(...item.scatter); holder.rotation.set((idx % 2 ? 1 : -1) * 0.85, (idx - 2) * 0.42, 0.32); holder.scale.setScalar(0.32); }
+          holder.userData = { target: item.target, phase: idx * 1.15 };
+          gridGroup.add(holder);
+          return holder;
+        });
+
+        function layout() {
+          const cw = stageEl.clientWidth, ch = Math.max(1, stageEl.clientHeight);
+          camera.aspect = cw / ch; camera.updateProjectionMatrix(); renderer.setSize(cw, ch);
+          if (cw < 780) { gridGroup.position.set(0, 1.32, -1.6); gridGroup.scale.setScalar(0.76); }
+          else { gridGroup.position.set(2.15, 0.08, 0); gridGroup.scale.setScalar(1.0); }
+        }
+        layout();
+
+        const targetTilt = { x: 0.18, y: -0.26 }, smoothTilt = { x: 0.18, y: -0.26 };
+        const tiltTo = (cx, cy) => {
+          if (reduced) return;
+          targetTilt.y = -0.22 + ((cx / Math.max(1, window.innerWidth)) * 2 - 1) * 0.48;
+          targetTilt.x = 0.16 + ((cy / Math.max(1, window.innerHeight)) * 2 - 1) * 0.34;
+        };
+        window.addEventListener('pointermove', (e) => tiltTo(e.clientX, e.clientY), { passive: true });
+        window.addEventListener('touchmove', (e) => { if (e.touches && e.touches[0]) tiltTo(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        window.addEventListener('resize', () => { layout(); if (reduced) renderer.render(scene, camera); }, { passive: true });
+
+        let inView = true, visible = !document.hidden, rafId = null, last = performance.now(), elapsed = 0;
+        renderStatic = () => renderer.render(scene, camera);
+
+        function tick(now) {
+          rafId = null; if (!inView || !visible) return;
+          const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now; elapsed += dt;
+          smoothTilt.x += (targetTilt.x - smoothTilt.x) * Math.min(1, dt * 6);
+          smoothTilt.y += (targetTilt.y - smoothTilt.y) * Math.min(1, dt * 6);
+          gridGroup.rotation.x = smoothTilt.x; gridGroup.rotation.y = smoothTilt.y;
+          blockMeshes.forEach((m) => {
+            if (!m.userData.assembled) return;
+            const p = m.userData.phase;
+            m.position.y = m.userData.target[1] + Math.sin(elapsed * 1.4 + p) * 0.085;
+            m.rotation.z = Math.sin(elapsed * 0.9 + p) * 0.04;
+          });
+          renderer.render(scene, camera);
+          rafId = requestAnimationFrame(tick);
+        }
+
+        function sync() {
+          if (reduced) { blockMeshes.forEach((m) => { m.userData.assembled = true; }); renderer.render(scene, camera); return; }
+          if (inView && visible && rafId === null) { last = performance.now(); rafId = requestAnimationFrame(tick); }
+          else if ((!inView || !visible) && rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+        }
+
+        if ('IntersectionObserver' in window) {
+          new IntersectionObserver((e) => { inView = e[0] ? e[0].isIntersecting : true; sync(); }, { threshold: 0.02 }).observe(heroEl);
+        }
+        document.addEventListener('visibilitychange', () => { visible = !document.hidden; sync(); });
+        sync();
+      } catch (e) {
+        if (fallbackEl) fallbackEl.style.display = 'grid';
+      }
+    }
+
+    function runAnimations() {
+      if (reduced || typeof window.gsap === 'undefined') {
+        blockMeshes.forEach((m) => { m.position.set(...m.userData.target); m.rotation.set(0, 0, 0); m.scale.setScalar(1); m.userData.assembled = true; });
+        if (renderStatic) renderStatic();
+        return;
+      }
+      const gsap = window.gsap, SplitText = window.SplitText;
+      if (SplitText) gsap.registerPlugin(SplitText);
+      const tl = gsap.timeline();
+
+      blockMeshes.forEach((m, i) => {
+        tl.to(m.position, { x: m.userData.target[0], y: m.userData.target[1], z: m.userData.target[2], duration: 1.25, ease: 'expo.out', onComplete: () => { m.userData.assembled = true; } }, i * 0.07);
+        tl.to(m.rotation, { x: 0, y: 0, z: 0, duration: 1.2, ease: 'expo.out' }, i * 0.07);
+        tl.to(m.scale, { x: 1, y: 1, z: 1, duration: 1.15, ease: 'back.out(1.4)' }, i * 0.07);
+      });
+
+      if (SplitText) {
+        const split = SplitText.create('.hero-line', { type: 'chars' });
+        tl.from(split.chars, { yPercent: 118, opacity: 0, duration: 0.9, stagger: 0.028, ease: 'power4.out' }, 0.25);
+      }
+      tl.from('#hero-header', { y: -20, opacity: 0, duration: 0.72, ease: 'power4.out' }, 0.85);
+      tl.from(['#hero-eyebrow', '#hero-sub', '#hero-actions'], { y: 26, opacity: 0, duration: 0.82, stagger: 0.08, ease: 'power4.out' }, 1.0);
+
+      document.querySelectorAll('.spring-btn').forEach((btn) => {
+        btn.addEventListener('pointerdown', () => gsap.to(btn, { scale: 0.94, duration: 0.12, ease: 'power2.out' }));
+        const back = () => gsap.to(btn, { scale: 1, duration: 0.45, ease: 'elastic.out(1, 0.45)' });
+        btn.addEventListener('pointerup', back); btn.addEventListener('pointerleave', back);
+      });
+    }
+
+    initThree().then(() => {
+      let ran = false;
+      const start = () => { if (!ran) { ran = true; runAnimations(); } };
+      if (document.fonts && document.fonts.ready) { document.fonts.ready.then(start); setTimeout(start, 1100); }
+      else start();
+    });
+  </script>
+</body>
+</html>
