@@ -3765,3 +3765,13 @@
   </script>
 </body>
 </html>
+<script>
+    window.addEventListener('error', function (e) {
+      var box = document.getElementById('app');
+      if (box) box.innerHTML = '<div style="margin:40px 20px;padding:18px;border-radius:12px;background:#141619;border:1px solid #F87171;color:#ECEFF3;font-family:monospace;font-size:13px;word-break:break-word;"><strong>JS Error:</strong><br>' + (e.message || (e.target && (e.target.href || e.target.src)) || e.type) + '<br><br>Line: ' + (e.lineno || '?') + ':' + (e.colno || '?') + '</div>';
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      var box = document.getElementById('app');
+      if (box) box.innerHTML = '<div style="margin:40px 20px;padding:18px;border-radius:12px;background:#141619;border:1px solid #F87171;color:#ECEFF3;font-family:monospace;font-size:13px;word-break:break-word;"><strong>Promise Error:</strong><br>' + String((e.reason && e.reason.message) || e.reason) + '</div>';
+    });
+  </script>
