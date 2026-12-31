@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>StudyGrid AI Agents</title>
+  <meta name="theme-color" content="#0D0E10" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=JetBrains+Mono:wght@500;700&display=swap" />
+  <style>
+    :root {
+      --bg: #0D0E10; --card: #141619; --subtle: #1D2025;
+      --text: #ECEFF3; --muted: #8C949E; --border: #2B3038; --border-strong: #3E454F;
+      --accent: #E07A47; --accent-text: #0D0E10; --accent-soft: rgba(224, 122, 71, 0.14);
+      --success: #4ADE80; --warn: #FBBF24; --danger: #F87171;
+      --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-image: linear-gradient(to right, rgba(212,217,223,.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(212,217,223,.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+      padding: calc(16px + var(--safe-top)) 14px calc(40px + var(--safe-bottom));
+      min-height: 100dvh;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { border: none; background: none; cursor: pointer; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .soft { background: var(--subtle); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .ans-box { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: rgba(74, 222, 128, 0.08); border: 1px solid rgba(74, 222, 128, 0.3); white-space: pre-wrap; line-height: 1.5; font-size: 0.9rem; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.03em; }
+    h2 { margin: 0; font-size: 1.04rem; letter-spacing: -0.02em; }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    .seg { display: flex; gap: 4px; padding: 4px; background: var(--subtle); border: 1px solid var(--border); border-radius: 12px; }
+    .seg button { flex: 1; min-height: 44px; border-radius: 9px; font-weight: 700; font-size: 0.9rem; color: var(--muted); }
+    .seg button.active { background: var(--card); color: var(--text); border: 1px solid var(--border-strong); }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    label { font-size: 0.82rem; font-weight: 700; color: #B9C0C8; }
+    input, select, textarea {
+      width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 10px;
+      background: var(--bg); border: 1px solid var(--border-strong); font-size: 16px;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .btn {
+      min-height: 44px; padding: 0 15px; border-radius: 10px; font-weight: 700; font-size: 0.88rem;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-text); }
+    .btn-secondary { background: var(--subtle); border: 1px solid var(--border-strong); color: var(--text); }
+    .btn:disabled { opacity: 0.55; }
+    .badge { padding: 3px 9px; border-radius: 8px; font-size: 0.72rem; font-weight: 700; background: var(--accent-soft); color: #F0A078; border: 1px solid rgba(224,122,71,.4); }
+    .badge-ok { background: rgba(74,222,128,.14); color: var(--success); border-color: rgba(74,222,128,.4); }
+    .badge-warn { background: rgba(251,191,36,.14); color: var(--warn); border-color: rgba(251,191,36,.4); }
+    .ok { color: var(--success); } .err { color: var(--danger); }
+    .hidden { display: none !important; }
+    pre {
+      margin: 0; padding: 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border);
+      overflow-x: auto; font-size: 12px; max-height: 220px; white-space: pre-wrap; word-break: break-word;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border); }
+    .spinner { width: 16px; height: 16px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sp .7s linear infinite; }
+    @keyframes sp { to { transform: rotate(360deg); } }
+
+    @media print {
+      body { background: #fff !important; color: #000 !important; padding: 0; background-image: none; }
+      .no-print, #tt-form, #tt-out, #p-form, #cfg-panel, .seg { display: none !important; }
+      #p-out { display: flex !important; border: none; padding: 0; background: #fff; }
+      .soft { background: #fff; border: 1px solid #ccc; page-break-inside: avoid; }
+      .ans-box { background: #f8f8f8; border: 1px solid #bbb; color: #000; }
+      .badge { background: #eee; color: #000; border: 1px solid #999; }
+      .muted { color: #333; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="row-between no-print">
+      <div>
+        <h1>StudyGrid AI Agents</h1>
+        <div class="muted mono">TIMETABLE + 100M Q&amp;A PAPER</div>
+      </div>
+      <div class="row">
+        <a href="./index.html" class="btn btn-secondary" style="text-decoration:none;">Open App</a>
+        <button class="btn btn-secondary" id="toggle-cfg" type="button">Setup</button>
+      </div>
+    </div>
+
+    <!-- Setup Panel -->
+    <div class="card hidden no-print" id="cfg-panel">
+      <h2>Connect Agents.gs URL</h2>
+      <div class="field">
+        <label for="cfg-url">Apps Script Web App URL (ends in /exec)</label>
+        <input id="cfg-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div class="field">
+        <label for="cfg-pass">Optional Passcode (if set in Script Properties)</label>
+        <input id="cfg-pass" type="password" placeholder="Leave blank if not set" />
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" id="cfg-save" type="button">Save</button>
+        <button class="btn btn-secondary" id="cfg-test" type="button">Test Connection</button>
+        <span id="cfg-status" class="muted mono"></span>
+      </div>
+    </div>
+
+    <!-- 2-Agent Switcher -->
+    <div class="seg no-print">
+      <button type="button" class="active" data-tab="tt">Timetable</button>
+      <button type="button" data-tab="p100">100M Paper</button>
+    </div>
+
+    <!-- Agent 1: Timetable -->
+    <form class="card" id="tt-form">
+      <div class="row-between"><h2>Timetable Extractor</h2><span class="badge mono">PHOTO / PDF / TEXT</span></div>
+      <div class="field">
+        <label for="tt-file">Upload Timetable Photo or PDF (optional, max 12 MB)</label>
+        <input id="tt-file" type="file" accept="image/*,application/pdf,.pdf" style="padding:8px;" />
+      </div>
+      <div class="field">
+        <label for="tt-text">Or Paste Raw Timetable Text</label>
+        <textarea id="tt-text" placeholder="e.g., Mon: 9-10 PSC LH-204, 10-12 BEE Lab..."></textarea>
+      </div>
+      <button class="btn btn-primary" id="tt-go" type="submit">Generate Timetable JSON</button>
+      <div id="tt-msg" class="muted mono"></div>
+    </form>
+
+    <div class="card hidden" id="tt-out">
+      <div class="row-between">
+        <h2 id="tt-out-title">Preview</h2>
+        <button class="btn btn-primary" id="tt-copy" type="button">Copy JSON</button>
+      </div>
+      <div style="overflow-x:auto;" id="tt-preview"></div>
+      <pre class="mono" id="tt-json"></pre>
+    </div>
+
+    <!-- Agent 2: Random 100-Marks Q&A Paper -->
+    <form class="card hidden" id="p-form">
+      <div class="row-between"><h2>100-Marks Q&amp;A Paper</h2><span class="badge mono">QUESTION BANK → Q&amp;A</span></div>
+      <div class="grid-2">
+        <div class="field"><label for="p-sub">Subject Code</label><input id="p-sub" maxlength="10" placeholder="e.g., BEE" required /></div>
+        <div class="field">
+          <label for="p-pat">Marks Pattern</label>
+          <select id="p-pat">
+            <option value="10x10">10 × 10 = 100</option>
+            <option value="partAB">Part A (10×2) + B (8×10)</option>
+            <option value="5x20">5 Modules × 20 = 100</option>
+            <option value="bank">Use Bank Marks (= 100)</option>
+            <option value="custom">Custom Pattern</option>
+          </select>
+        </div>
+      </div>
+      <div class="field hidden" id="p-custom-wrap">
+        <label for="p-custom">Describe Custom Pattern (must sum to 100)</label>
+        <input id="p-custom" placeholder="e.g., 5 questions × 6 marks + 7 questions × 10 marks" />
+      </div>
+      <div class="field">
+        <label for="p-file">Upload Question Bank PDF or Photo (max 12 MB)</label>
+        <input id="p-file" type="file" accept="image/*,application/pdf,.pdf" style="padding:8px;" />
+      </div>
+      <div class="field">
+        <label for="p-text">Or Paste Question Bank Text</label>
+        <textarea id="p-text" style="min-height:120px;" placeholder="Paste all questions from your question bank here..."></textarea>
+      </div>
+      <button class="btn btn-primary" id="p-go" type="submit">Generate Random 100M Paper</button>
+      <div id="p-msg" class="muted mono"></div>
+    </form>
+
+    <div class="card hidden" id="p-out">
+      <div class="row-between">
+        <div>
+          <h2 id="p-out-title">100M Paper</h2>
+          <div class="row" style="margin-top:4px;">
+            <span class="badge mono" id="p-marks-badge">100/100</span>
+            <span class="muted mono" id="p-out-meta"></span>
+          </div>
+        </div>
+        <div class="row no-print">
+          <button class="btn btn-secondary" id="p-toggle-ans" type="button">Hide Answers</button>
+          <button class="btn btn-secondary" id="p-copy-qa" type="button">Copy Q&amp;A</button>
+          <button class="btn btn-secondary" id="p-copy-json" type="button">Copy JSON</button>
+          <button class="btn btn-primary" id="p-print" type="button">Print / PDF</button>
+        </div>
+      </div>
+      <div id="p-preview" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const cfgPanel = document.getElementById('cfg-panel');
+    const cfgUrl = document.getElementById('cfg-url');
+    const cfgPass = document.getElementById('cfg-pass');
+    const cfgStatus = document.getElementById('cfg-status');
+
+    cfgUrl.value = localStorage.getItem('sg_agent_url') || '';
+    cfgPass.value = localStorage.getItem('sg_agent_pass') || '';
+    if (!cfgUrl.value) cfgPanel.classList.remove('hidden');
+
+    document.getElementById('toggle-cfg').onclick = () => cfgPanel.classList.toggle('hidden');
+    document.getElementById('cfg-save').onclick = () => {
+      localStorage.setItem('sg_agent_url', cfgUrl.value.trim());
+      localStorage.setItem('sg_agent_pass', cfgPass.value.trim());
+      cfgStatus.className = 'ok mono'; cfgStatus.textContent = 'Saved!';
+    };
+    document.getElementById('cfg-test').onclick = async () => {
+      const url = cfgUrl.value.trim();
+      if (!url) { cfgStatus.className = 'err mono'; cfgStatus.textContent = 'Paste /exec URL first'; return; }
+      cfgStatus.className = 'muted mono'; cfgStatus.textContent = 'Checking...';
+      try {
+        const data = await (await fetch(url + (url.includes('?') ? '&' : '?') + 'test=gemini')).json();
+        cfgStatus.className = data.ok ? 'ok mono' : 'err mono';
+        cfgStatus.textContent = data.ok ? 'Ready! Key configured.' : data.error;
+      } catch (e) { cfgStatus.className = 'err mono'; cfgStatus.textContent = 'Failed — check Anyone access'; }
+    };
+
+    // Tabs
+    const tabBtns = document.querySelectorAll('[data-tab]');
+    tabBtns.forEach((b) => b.onclick = () => {
+      tabBtns.forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      const isTt = b.dataset.tab === 'tt';
+      document.getElementById('tt-form').classList.toggle('hidden', !isTt);
+      document.getElementById('tt-out').classList.add('hidden');
+      document.getElementById('p-form').classList.toggle('hidden', isTt);
+      document.getElementById('p-out').classList.add('hidden');
+    });
+
+    document.getElementById('p-pat').onchange = (e) => {
+      document.getElementById('p-custom-wrap').classList.toggle('hidden', e.target.value !== 'custom');
+    };
+
+    const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const readFileB64 = (file) => new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result || '').split(',')[1] || '');
+      r.onerror = () => rej(new Error('Could not read file'));
+      r.readAsDataURL(file);
+    });
+
+    async function callAgent(payload) {
+      const url = (localStorage.getItem('sg_agent_url') || cfgUrl.value).trim();
+      if (!url) { cfgPanel.classList.remove('hidden'); throw new Error('Set your Agents.gs /exec URL in Setup first.'); }
+      payload.passcode = (localStorage.getItem('sg_agent_pass') || cfgPass.value).trim();
+      const resp = await fetch(url, { method: 'POST', redirect: 'follow', body: JSON.stringify(payload) });
+      let data;
+      try { data = JSON.parse(await resp.text()); } catch { throw new Error('Invalid JSON from Apps Script. Check deployment is "Anyone".'); }
+      if (!data.ok) throw new Error(data.error || 'Agent error');
+      return data;
+    }
+
+    async function copyBtn(btn, text) {
+      try { await navigator.clipboard.writeText(text); } catch (e) {}
+      const old = btn.textContent; btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = old; }, 1400);
+    }
+
+    // Timetable Agent
+    let lastTtJson = '';
+    document.getElementById('tt-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('tt-go'), msg = document.getElementById('tt-msg');
+      const file = document.getElementById('tt-file').files[0];
+      const text = document.getElementById('tt-text').value.trim();
+      if (!file && !text) { msg.className = 'err mono'; msg.textContent = 'Upload a file or paste text.'; return; }
+      btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Extracting...';
+      msg.className = 'muted mono'; msg.textContent = 'Running Gemini agent...';
+      try {
+        const payload = { action: 'timetable', text };
+        if (file) {
+          if (file.size > 12 * 1024 * 1024) throw new Error('File over 12 MB limit.');
+          payload.fileMime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+          payload.fileBase64 = await readFileB64(file);
+        }
+        const res = await callAgent(payload);
+        lastTtJson = JSON.stringify(res.result, null, 2);
+        document.getElementById('tt-out-title').textContent = `${res.result.slots.length} Classes (${(res.elapsedMs/1000).toFixed(1)}s)`;
+        document.getElementById('tt-preview').innerHTML = `<table><thead><tr><th>Day</th><th>Time</th><th>Code</th><th>Type</th><th>Room</th></tr></thead><tbody>${res.result.slots.map(s => `<tr><td class="mono">${esc(s.day.toUpperCase())}</td><td class="mono">${esc(s.startTime)}–${esc(s.endTime)}</td><td class="mono"><strong>${esc(s.subjectCode)}</strong></td><td>${esc(s.type)}</td><td>${esc(s.room || '—')}</td></tr>`).join('')}</tbody></table>`;
+        document.getElementById('tt-json').textContent = lastTtJson;
+        document.getElementById('tt-out').classList.remove('hidden');
+        msg.className = 'ok mono'; msg.textContent = `Done via ${res.model}`;
+      } catch (err) {
+        msg.className = 'err mono'; msg.textContent = err.message;
+      } finally { btn.disabled = false; btn.textContent = 'Generate Timetable JSON'; }
+    };
+    document.getElementById('tt-copy').onclick = (e) => copyBtn(e.target, lastTtJson);
+
+    // 100-Marks Q&A Paper Agent
+    let lastPaper = null, showAnswers = true;
+
+    function renderPaperPreview() {
+      if (!lastPaper) return;
+      document.getElementById('p-preview').innerHTML = lastPaper.questions.map((item) => `
+        <div class="soft">
+          <div class="row-between">
+            <span class="mono muted">Q${esc(item.qNo)} · ${esc(item.section)}</span>
+            <span class="badge mono">${item.marks} M</span>
+          </div>
+          <div style="font-weight:700;margin-top:6px;line-height:1.45;">${esc(item.q)}</div>
+          ${showAnswers ? `<div class="ans-box"><strong>Answer:</strong>\n${esc(item.a)}</div>` : ''}
+        </div>`).join('');
+    }
+
+    document.getElementById('p-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('p-go'), msg = document.getElementById('p-msg');
+      const file = document.getElementById('p-file').files[0];
+      const text = document.getElementById('p-text').value.trim();
+      if (!file && !text) { msg.className = 'err mono'; msg.textContent = 'Upload Question Bank PDF/photo or paste text.'; return; }
+      btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Picking 100M paper...';
+      msg.className = 'muted mono'; msg.textContent = 'Selecting random questions & writing answers...';
+      try {
+        const payload = {
+          action: 'paper100',
+          subjectCode: document.getElementById('p-sub').value.trim().toUpperCase(),
+          pattern: document.getElementById('p-pat').value,
+          customPattern: document.getElementById('p-custom').value.trim(),
+          seed: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+          text
+        };
+        if (file) {
+          if (file.size > 12 * 1024 * 1024) throw new Error('File over 12 MB limit.');
+          payload.fileMime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+          payload.fileBase64 = await readFileB64(file);
+        }
+        const res = await callAgent(payload);
+        lastPaper = res.result;
+        showAnswers = true;
+        document.getElementById('p-toggle-ans').textContent = 'Hide Answers';
+        document.getElementById('p-out-title').textContent = lastPaper.title;
+        const mb = document.getElementById('p-marks-badge');
+        mb.textContent = `${lastPaper.totalMarks} / 100 MARKS`;
+        mb.className = `badge mono ${lastPaper.exact100 ? 'badge-ok' : 'badge-warn'}`;
+        document.getElementById('p-out-meta').textContent = `${lastPaper.questions.length} Qs · ${(res.elapsedMs/1000).toFixed(1)}s`;
+        renderPaperPreview();
+        document.getElementById('p-out').classList.remove('hidden');
+        msg.className = 'ok mono';
+        msg.textContent = lastPaper.exact100 ? `Done via ${res.model} (exact 100M)` : `Done via ${res.model} (summed to ${lastPaper.totalMarks}M — tap again to re-roll)`;
+      } catch (err) {
+        msg.className = 'err mono'; msg.textContent = err.message;
+      } finally { btn.disabled = false; btn.textContent = 'Generate Random 100M Paper'; }
+    };
+
+    document.getElementById('p-toggle-ans').onclick = (e) => {
+      showAnswers = !showAnswers;
+      e.target.textContent = showAnswers ? 'Hide Answers' : 'Show Answers';
+      renderPaperPreview();
+    };
+    document.getElementById('p-copy-qa').onclick = (e) => {
+      if (!lastPaper) return;
+      const lines = [lastPaper.title + ` (${lastPaper.totalMarks} Marks)`, ''];
+      lastPaper.questions.forEach((it) => {
+        lines.push(`Q${it.qNo} [${it.section} | ${it.marks}M]: ${it.q}`);
+        lines.push(`A: ${it.a}`, '');
+      });
+      copyBtn(e.target, lines.join('\n'));
+    };
+    document.getElementById('p-copy-json').onclick = (e) => {
+      if (!lastPaper) return;
+      copyBtn(e.target, JSON.stringify(lastPaper, null, 2));
+    };
+    document.getElementById('p-print').onclick = () => window.print();
+  </script>
+</body>
+</html>
